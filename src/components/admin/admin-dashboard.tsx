@@ -32,6 +32,7 @@ import type {
   ProjectItem,
   SkillItem,
 } from "@/lib/portfolio-types";
+import type { StorageStatus } from "@/lib/portfolio-store";
 
 type TabId =
   | "profile"
@@ -98,7 +99,13 @@ function makeId(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
 }
 
-export function AdminDashboard({ initialAuthed }: { initialAuthed: boolean }) {
+export function AdminDashboard({
+  initialAuthed,
+  storageStatus,
+}: {
+  initialAuthed: boolean;
+  storageStatus?: StorageStatus;
+}) {
   const { data: liveData, setData: setLiveData } = usePortfolio();
   const [authed, setAuthed] = useState(initialAuthed);
   const [passcode, setPasscode] = useState("");
@@ -182,15 +189,19 @@ export function AdminDashboard({ initialAuthed }: { initialAuthed: boolean }) {
         return;
       }
       if (!res.ok) {
-        throw new Error("Save failed");
+        const json = await res.json().catch(() => ({}));
+        throw new Error(json.error || "Save failed");
       }
       const saved = (await res.json()) as PortfolioData;
       setDraft(saved);
       setLiveData(saved);
       setDirty(false);
       showToast("ok", "All changes saved live to your portfolio!");
-    } catch {
-      showToast("err", "Failed to save changes. Please retry.");
+    } catch (err) {
+      showToast(
+        "err",
+        err instanceof Error ? err.message : "Failed to save changes. Please retry."
+      );
     } finally {
       setSaving(false);
     }
@@ -297,6 +308,42 @@ export function AdminDashboard({ initialAuthed }: { initialAuthed: boolean }) {
             <p className="text-xs text-muted-foreground">
               Edit anything below without touching code — click Save Changes to publish live.
             </p>
+            {storageStatus && (
+              <div className="mt-1.5 flex flex-wrap gap-1.5 text-[11px] font-semibold">
+                <span
+                  className={`rounded-full px-2 py-0.5 ${
+                    storageStatus.database === "redis"
+                      ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                      : storageStatus.isVercel
+                      ? "bg-red-500/15 text-red-600 dark:text-red-400"
+                      : "bg-muted text-muted-foreground"
+                  }`}
+                >
+                  DB:{" "}
+                  {storageStatus.database === "redis"
+                    ? "Upstash Redis Connected"
+                    : storageStatus.isVercel
+                    ? "Connect Upstash Redis"
+                    : "Local JSON"}
+                </span>
+                <span
+                  className={`rounded-full px-2 py-0.5 ${
+                    storageStatus.blob === "vercel-blob"
+                      ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                      : storageStatus.isVercel
+                      ? "bg-red-500/15 text-red-600 dark:text-red-400"
+                      : "bg-muted text-muted-foreground"
+                  }`}
+                >
+                  Images:{" "}
+                  {storageStatus.blob === "vercel-blob"
+                    ? "Vercel Blob Connected"
+                    : storageStatus.isVercel
+                    ? "Connect Vercel Blob"
+                    : "Local Uploads"}
+                </span>
+              </div>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-2">

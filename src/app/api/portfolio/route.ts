@@ -31,9 +31,8 @@ export async function PUT(request: Request) {
     return NextResponse.json(saved);
   } catch (err) {
     console.error("Failed to save portfolio data:", err);
-    return NextResponse.json(
-      { error: "Failed to save portfolio data" },
-      { status: 500 }
-    );
+    const message =
+      err instanceof Error ? err.message : "Failed to save portfolio data";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
